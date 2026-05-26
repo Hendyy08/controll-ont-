@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle Modems</title>
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Controle Modems">
+    <link rel="manifest"
+        href='data:application/json,{"name":"Controle de Modems","short_name":"Controle","start_url":".","display":"standalone","background_color":"#1e293b","theme_color":"#0f172a","orientation":"portrait"}'>
+
+    <script src="https://unpkg.com/@zxing/library@latest"></script>
+
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #2563eb;
+            --success: #16a34a;
+            --border: #334155;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            -webkit-user-select: none;
+        }
+
+        h2,
+        h3 {
+            margin: 0 0 12px 0;
+            font-weight: 700;
+        }
+
+        h2 {
+            color: var(--text-main);
+            font-size: 22px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h3 {
+            font-size: 16px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 16px;
+        }
+
+        .btn {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            font-weight: 600;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-success {
+            background-color: var(--success);
+            margin-top: 15px;
+        }
+
+        .btn-secondary {
+            background-color: #475569;
+            margin-top: 15px;
+            font-size: 14px;
+            padding: 10px;
+        }
+
+        .btn-danger {
+            background-color: #b91c1c;
+            margin-top: 8px;
+            font-size: 12px;
+            padding: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: white;
+            box-sizing: border-box;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--accent);
+        }
+
+        #interactive {
+            width: 100%;
+            height: 220px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            display: none;
+            margin-bottom: 14px;
+            border: 2px solid var(--accent);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            margin-top: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            min-width: 500px;
+        }
+
+        th,
+        td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background-color: rgba(0, 0, 0, 0.2);
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .badge {
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .bg-inst {
+            background-color: var(--success);
+        }
+
+        .bg-transf {
+            background-color: #ea580c;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Controle de Equipamentos</h2>
+
+    <div class="card">
+        <h3>Registrar Saída</h3>
+
+        <div id="interactive">
+            <video id="video"></video>
+        </div>
+
+        <button type="button" class="btn" id="btn-scan" onclick="iniciarScanner()">📷 Escanear Código de Barras</button>
+
+        <form id="form-movimentacao" onsubmit="salvarMovimentacao(event)">
+            <div class="form-group" style="margin-top: 14px;">
+                <label for="codigo_barra">Serial do Equipamento:</label>
+                <input type="text" id="codigo_barra" required placeholder="Aproxime a câmera ou digite">
+            </div>
+
+            <div class="form-group">
+                <label for="tipo_acao">Destino do Equipamento:</label>
+                <select id="tipo_acao" onchange="mudarLabelDestino()" required>
+                    <option value="Instalação no Cliente">Instalação no Cliente</option>
+                    <option value="Transferência para Técnico">Transferência para Técnico</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label id="label-destino" for="destinatario">Nome do Cliente:</label>
+                <input type="text" id="destinatario" required placeholder="Ex: João Silva - Ap 402">
+            </div>
+
+            <div class="form-group">
+                <label for="codigo_endereco">Código / Descrição do Endereço:</label>
+                <input type="text" id="codigo_endereco" placeholder="Ex: Rua 10, Qd 14, Lote 05 ou Cód IBGE">
+            </div>
+
+            <div class="form-group">
+                <label for="ordem_servico">Acesso GPON (Nº da Ordem de Serviço):</label>
+                <input type="text" id="ordem_servico" placeholder="Digite a numeração da O.S.">
+            </div>
+
+            <button type="submit" class="btn btn-success">💾 Salvar Movimentação</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Histórico de Alterações</h3>
+        <div class="table-container">
+            <table id="tabela-historico">
+                <thead>
+                    <tr>
+                        <th>Data/Hora</th>
+                        <th>O.S. / GPON</th>
+                        <th>Serial</th>
+                        <th>Ação/Destino</th>
+                        <th>Endereço</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+        <button class="btn btn-secondary" onclick="exportarExcel()">📊 Exportar Relatório (CSV)</button>
+        <button class="btn btn-danger" onclick="limparHistorico()">🗑️ Limpar Banco Local</button>
+    </div>
+
+    <script>
+        let codeReader = null;
+
+        function mudarLabelDestino() {
+            const tipo = document.getElementById('tipo_acao').value;
+            const label = document.getElementById('label-destino');
+            const input = document.getElementById('destinatario');
+            if (tipo === 'Instalação no Cliente') {
+                label.innerText = 'Nome do Cliente:';
+                input.placeholder = 'Ex: João Silva - Ap 402';
+            } else {
+                label.innerText = 'Técnico Destinatário:';
+                input.placeholder = 'Ex: Carlos Silva (Téc 04)';
+            }
+        }
+
+        function iniciarScanner() {
+            const container = document.getElementById('interactive');
+            const btn = document.getElementById('btn-scan');
+
+            if (container.style.display === 'block') {
+                pararScanner();
+                return;
+            }
+
+            container.style.display = 'block';
+            btn.innerText = '🛑 Parar Câmera';
+            btn.style.backgroundColor = '#4b5563';
+
+            codeReader = new ZXing.BrowserMultiFormatReader();
+
+            codeReader.decodeFromConstraints({ video: { facingMode: "environment" } }, 'video', (result, err) => {
+                if (result) {
+                    document.getElementById('codigo_barra').value = result.text;
+                    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                    pararScanner();
+                    // Joga o foco direto para a Ordem de Serviço para agilizar o preenchimento
+                    document.getElementById('ordem_servico').focus();
+                }
+            });
+        }
+
+        function pararScanner() {
+            if (codeReader) {
+                codeReader.reset();
+            }
+            document.getElementById('interactive').style.display = 'none';
+            const btn = document.getElementById('btn-scan');
+            btn.innerText = '📷 Escanear Código de Barras';
+            btn.style.backgroundColor = 'var(--accent)';
+        }
+
+        function salvarMovimentacao(event) {
+            event.preventDefault();
+
+            const codigo = document.getElementById('codigo_barra').value.trim();
+            const tipo = document.getElementById('tipo_acao').value;
+            const destino = document.getElementById('destinatario').value.trim();
+            const endereco = document.getElementById('codigo_endereco').value.trim() || "Não Informado";
+            const os = document.getElementById('ordem_servico').value.trim() || "Sem O.S.";
+
+            if (!codigo || !destino) return;
+
+            const agora = new Date();
+            const dataHora = agora.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            const novaMovimentacao = { codigo, tipo, destino, endereco, os, dataHora };
+
+            let historico = JSON.parse(localStorage.getItem('historico_modems')) || [];
+            historico.unshift(novaMovimentacao);
+
+            localStorage.setItem('historico_modems', JSON.stringify(historico));
+
+            document.getElementById('form-movimentacao').reset();
+            mudarLabelDestino();
+            renderizerHistorico();
+        }
+
+        function renderizarHistorico() {
+            const tbody = document.querySelector('#tabela-historico tbody');
+            tbody.innerHTML = '';
+
+            let historico = JSON.parse(localStorage.getItem('historico_modems')) || [];
+
+            if (historico.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding: 15px;">Nenhum registro local.</td></tr>`;
+                return;
+            }
+
+            historico.forEach(item => {
+                const tr = document.createElement('tr');
+                const badgeClass = item.tipo === 'Instalação no Cliente' ? 'bg-inst' : 'bg-transf';
+                const labelReduzida = item.tipo === 'Instalação no Cliente' ? 'CLI' : 'TEC';
+
+                tr.innerHTML = `
+                    <td style="color: var(--text-muted); font-size:11px;">${item.dataHora}</td>
+                    <td style="color: #e2e8f0; font-weight: 500;">${item.os}</td>
+                    <td><strong>${item.codigo}</strong></td>
+                    <td><span class="badge ${badgeClass}" style="margin-right:5px;">${labelReduzida}</span>${item.destino}</td>
+                    <td style="color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.endereco}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function exportarExcel() {
+            let historico = JSON.parse(localStorage.getItem('historico_modems')) || [];
+            if (historico.length === 0) {
+                alert('Nenhum registro para exportar.');
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+            csvContent += "Data_Hora;Ordem_Servico_GPON;Serial_Equipamento;Tipo_Movimentacao;Destinatario_Responsavel;Endereco\n";
+
+            historico.forEach(item => {
+                csvContent += `${item.dataHora};${item.os};${item.codigo};${item.tipo};${item.destino};${item.endereco}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "Relatorio_Controle_Pessoal_Modems.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function limparHistorico() {
+            if (confirm('Atenção: Isso apagará o histórico do seu aparelho de forma definitiva. Deseja continuar?')) {
+                localStorage.removeItem('historico_modems');
+                renderizerHistorico();
+            }
+        }
+
+        window.onload = renderizerHistorico;
+    </script>
+</body>
+
+</html>
